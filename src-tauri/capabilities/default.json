@@ -25,6 +25,7 @@
     "clipboard-manager:allow-read-text",
     "clipboard-manager:allow-write-text",
     "opener:allow-open-url",
+    "opener:allow-default-urls",
     "dialog:allow-open",
     "dialog:allow-save",
     "dialog:allow-ask",
