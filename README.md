@@ -206,6 +206,10 @@ Hold the **+** in the tab bar for Notepad, Open file…, or Browser. Click a
 pane's kind icon — the small terminal or page glyph in its header, or on its tab
 — to change what that pane holds.
 
+In a program that has taken the mouse — tmux with `mouse on`, vim, a
+full-screen agent — hold <kbd>Option</kbd> on macOS, or <kbd>Shift</kbd>
+elsewhere, while dragging to select text.
+
 <kbd>Mod</kbd>+click a URL a program has printed to open it in your real
 browser — whether it is plain text in the output or a link the program marked
 up itself. A plain click does nothing to it, deliberately: clicking in a

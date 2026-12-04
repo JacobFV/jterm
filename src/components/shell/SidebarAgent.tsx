@@ -165,6 +165,7 @@ export function SidebarAgent({
       theme: readTheme(host),
       linkHandler: { activate: followLink },
       macOptionIsMeta: true,
+      macOptionClickForcesSelection: true,
       ...(navigator.userAgent.includes("Windows")
         ? { windowsPty: { backend: "conpty" as const } }
         : {}),

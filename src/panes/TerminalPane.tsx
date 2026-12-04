@@ -499,6 +499,11 @@ export function TerminalPane({
       // http(s) never even reaches the handler.
       linkHandler: { activate: followLink },
       macOptionIsMeta: true,
+      // A program that asks for the mouse — tmux with `mouse on`, vim, an agent's
+      // full-screen interface — takes the drag that would have selected text.
+      // Option takes it back, as it does in iTerm2; off macOS Shift already
+      // does, and on macOS xterm offers nothing at all unless asked.
+      macOptionClickForcesSelection: true,
       // ConPTY re-wraps lines itself and reports the cursor differently from a
       // Unix pty; telling xterm which backend is behind it is what keeps
       // reflow and line endings right on Windows. `portable-pty` uses ConPTY.
