@@ -255,14 +255,18 @@ export function defaultKeysFor(id: ActionId): string {
 /* ── Matching ────────────────────────────────────────────────────────────── */
 
 function matches(chord: Chord, event: KeyboardEvent): boolean {
-  const mod = isMacOS() ? event.metaKey : event.ctrlKey;
-  // `Mod` and a literal `Ctrl` are the same key off macOS, so a binding that
-  // asks for either is satisfied by it — but a binding that asks for neither
-  // must not fire when it is held.
-  const wantsMod = chord.mod || chord.ctrl;
-  const heldMod = isMacOS() ? event.metaKey || event.ctrlKey : event.ctrlKey;
-  if (wantsMod !== heldMod) return false;
-  if (chord.mod && !mod && !isMacOS()) return false;
+  if (isMacOS()) {
+    // Command and Control are two different keys here, and each has to be
+    // exactly as the chord asks. Letting one stand in for the other hands
+    // `Ctrl+C` to Copy and `Ctrl+D` to the splitter, and the shell never sees
+    // its interrupt or its end-of-file.
+    if (chord.mod !== event.metaKey || chord.ctrl !== event.ctrlKey) return false;
+  } else if ((chord.mod || chord.ctrl) !== event.ctrlKey) {
+    // `Mod` and a literal `Ctrl` are the same key off macOS, so a binding that
+    // asks for either is satisfied by it — but a binding that asks for neither
+    // must not fire when it is held.
+    return false;
+  }
   if (chord.alt !== event.altKey) return false;
 
   const alias = ALIASES[chord.key];

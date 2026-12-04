@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   chordFromEvent,
@@ -121,6 +121,41 @@ describe("resolve", () => {
     expect(recorded).toBe("Mod+Shift+Space");
     setKeyOverrides({ "pane.zoom": recorded! });
     expect(resolve(press(" ", { ctrl: true, shift: true }))).toEqual({ id: "pane.zoom" });
+  });
+});
+
+describe("resolve on macOS", () => {
+  // The default table is built when the module loads, so the platform has to be
+  // in place before a fresh copy of it is imported.
+  async function macKeymap() {
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" });
+    vi.resetModules();
+    return import("./keymap");
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("leaves Control to the shell", async () => {
+    const mac = await macKeymap();
+    for (const key of ["c", "d", "v", "w", "t", "-", "0", ","]) {
+      expect(mac.resolve(press(key, { ctrl: true }))).toBeNull();
+    }
+    expect(mac.resolve(press("r", { ctrl: true, shift: true }))).toBeNull();
+    expect(mac.resolve(press("1", { ctrl: true }))).toBeNull();
+  });
+
+  it("answers to Command", async () => {
+    const mac = await macKeymap();
+    expect(mac.resolve(press("c", { meta: true }))).toEqual({ id: "edit.copy" });
+    expect(mac.resolve(press("d", { meta: true }))).toEqual({ id: "pane.splitRight" });
+    expect(mac.resolve(press("w", { meta: true }))).toEqual({ id: "pane.close" });
+    expect(mac.resolve(press("c", { meta: true, ctrl: true }))).toBeNull();
+  });
+
+  it("keeps a literal Ctrl binding on Control alone", async () => {
+    const mac = await macKeymap();
+    expect(mac.resolve(press("Tab", { ctrl: true }))).toEqual({ id: "tab.next" });
+    expect(mac.resolve(press("Tab", { meta: true }))).toBeNull();
   });
 });
 
