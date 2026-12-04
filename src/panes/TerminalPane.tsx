@@ -38,6 +38,7 @@ import { SerializeAddon } from "@xterm/addon-serialize";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 
+import { writeClipboard } from "@/lib/clipboard";
 import { applyInput, draftFrom, emptyDraft, replayBytes, type Draft } from "@/lib/draft";
 import {
   history,
@@ -48,7 +49,7 @@ import {
   tmuxControl as tmuxControlApi,
 } from "@/lib/ipc";
 import { isLinkActivation, linkTarget } from "@/lib/links";
-import { scanOsc } from "@/lib/osc";
+import { clipboardWrite, scanOsc } from "@/lib/osc";
 import { ready as ptyBusReady, subscribePty } from "@/lib/ptyBus";
 import { restoreBanner } from "@/lib/scrollback";
 import { registerTerminal, tailText } from "@/lib/terminals";
@@ -515,6 +516,11 @@ export function TerminalPane({
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.loadAddon(new WebLinksAddon(followLink));
+    term.parser.registerOscHandler(52, (data) => {
+      const text = clipboardWrite(data);
+      if (text !== null) void writeClipboard(text);
+      return true;
+    });
     const unicode = new Unicode11Addon();
     term.loadAddon(unicode);
     term.unicode.activeVersion = "11";

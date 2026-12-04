@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { scanOsc } from "./osc";
+import { clipboardWrite, scanOsc } from "./osc";
 
 const BEL = "\x07";
 const ST = "\x1b\\";
@@ -73,5 +73,23 @@ describe("OSC 133 prompt marks", () => {
 
   it("has no marks at all for a shell that says nothing", () => {
     expect(scanOsc("just some ordinary output\r\n").marks).toEqual([]);
+  });
+});
+
+describe("OSC 52 clipboard writes", () => {
+  const encode = (text: string) =>
+    btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+
+  it("decodes the text, named selection or not", () => {
+    expect(clipboardWrite(`c;${encode("hello")}`)).toBe("hello");
+    expect(clipboardWrite(`;${encode("naïve — ✓")}`)).toBe("naïve — ✓");
+  });
+
+  it("never answers a request to read the clipboard", () => {
+    expect(clipboardWrite("c;?")).toBeNull();
+  });
+
+  it("drops what is not a write", () => {
+    for (const data of ["", "c", "c;", "c;not base64!"]) expect(clipboardWrite(data)).toBeNull();
   });
 });

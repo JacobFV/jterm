@@ -207,7 +207,8 @@ pane's kind icon — the small terminal or page glyph in its header, or on its t
 — to change what that pane holds.
 
 In a program that has taken the mouse — tmux with `mouse on`, vim, a
-full-screen agent — hold <kbd>Option</kbd> on macOS, or <kbd>Shift</kbd>
+full-screen agent — what it copies for itself (OSC 52) lands on your
+clipboard. To select with jterm instead, hold <kbd>Option</kbd> on macOS, or <kbd>Shift</kbd>
 elsewhere, while dragging to select text.
 
 <kbd>Mod</kbd>+click a URL a program has printed to open it in your real

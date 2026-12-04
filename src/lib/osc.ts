@@ -84,6 +84,28 @@ export function scanOsc(chunk: string, carry = ""): OscScan {
 }
 
 /**
+ * The text a program asked to have put on the clipboard with OSC 52, given
+ * what follows `52;` — a selection name, `;`, then the text in base64.
+ *
+ * This is how a copy made inside tmux, or over ssh, reaches the clipboard of the
+ * machine the person is sitting at. Only writing is honoured: `?` in place of
+ * the text asks the terminal to *send back* the clipboard, which would hand
+ * whatever was last copied to any program that cared to ask.
+ */
+export function clipboardWrite(data: string): string | null {
+  const split = data.indexOf(";");
+  if (split < 0) return null;
+  const payload = data.slice(split + 1);
+  if (payload === "" || payload === "?") return null;
+  try {
+    const bytes = Uint8Array.from(atob(payload), (char) => char.charCodeAt(0));
+    return new TextDecoder().decode(bytes) || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The markers that finished inside this chunk.
  *
  * `carried` is how much of `text` is the tail of the previous call, and the

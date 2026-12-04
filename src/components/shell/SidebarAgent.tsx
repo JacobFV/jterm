@@ -33,8 +33,10 @@ import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 
 import { splitArgs } from "@/lib/argv";
+import { writeClipboard } from "@/lib/clipboard";
 import { agentPty, openExternal, pty } from "@/lib/ipc";
 import { isLinkActivation, linkTarget } from "@/lib/links";
+import { clipboardWrite } from "@/lib/osc";
 import { programById } from "@/lib/programs";
 import { ready as ptyBusReady, subscribePty } from "@/lib/ptyBus";
 import { isTauri } from "@/lib/tauri";
@@ -173,6 +175,11 @@ export function SidebarAgent({
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.loadAddon(new WebLinksAddon(followLink));
+    term.parser.registerOscHandler(52, (data) => {
+      const text = clipboardWrite(data);
+      if (text !== null) void writeClipboard(text);
+      return true;
+    });
     const unicode = new Unicode11Addon();
     term.loadAddon(unicode);
     term.unicode.activeVersion = "11";
