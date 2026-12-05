@@ -2944,7 +2944,7 @@ dependencies = [
 
 [[package]]
 name = "jterm"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "dirs-next",
  "getrandom 0.2.17",
