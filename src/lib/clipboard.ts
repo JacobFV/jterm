@@ -8,6 +8,7 @@
  * none of those conditions, so it is the fallback.
  */
 
+import { clipboard as clipboardApi } from "./ipc";
 import { isTauri } from "./tauri";
 
 export async function writeClipboard(text: string): Promise<void> {
@@ -36,5 +37,18 @@ export async function readClipboard(): Promise<string> {
     return (await readText()) ?? "";
   } catch {
     return "";
+  }
+}
+
+/**
+ * If the clipboard holds an image, write it to a temporary PNG and return its
+ * filesystem path so a terminal can paste it the same way a dragged file is.
+ */
+export async function saveClipboardImage(): Promise<string | null> {
+  if (!isTauri()) return null;
+  try {
+    return await clipboardApi.saveImage();
+  } catch {
+    return null;
   }
 }

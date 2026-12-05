@@ -39,6 +39,10 @@ dirs-next = "2"
 # The bearer token jterm's MCP server hands its agents, from the OS's own
 # randomness. Already in the tree through Tauri; named here so it is ours.
 getrandom = "0.2"
+# Encoding a clipboard image into a temporary PNG when the user pastes a
+# screenshot into a terminal. Already in the tree through Tauri; named here so
+# it is ours.
+png = "0.18"
 tauri-plugin-updater = "2.11.0"
 # This machine's addresses, for the Sharing page's "how others reach you".
 # Every interface, not just the default route's, so a Tailscale or VPN address

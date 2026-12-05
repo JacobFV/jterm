@@ -43,7 +43,7 @@ import {
   type TabDropTarget,
 } from "@/components/shell/Workspace";
 import { resolveTheme, setTabTheme } from "@/lib/appearance";
-import { readClipboard, writeClipboard } from "@/lib/clipboard";
+import { readClipboard, saveClipboardImage, writeClipboard } from "@/lib/clipboard";
 import {
   SESSION_IMPORTED_EVENT,
   TMUX_CLOSED_EVENT,
@@ -1496,7 +1496,19 @@ export function App() {
           const targetId = focusedTerminalId(current);
           if (targetId) {
             const handle = terminalHandle(targetId);
-            if (handle) void readClipboard().then((text) => text && handle.paste(text));
+            if (handle) {
+              void (async () => {
+                const text = await readClipboard();
+                if (text) {
+                  handle.paste(text);
+                  return;
+                }
+                const imagePath = await saveClipboardImage();
+                if (imagePath) {
+                  handle.paste(formatDroppedPaths([imagePath], isWindows()));
+                }
+              })();
+            }
           }
           return;
         }

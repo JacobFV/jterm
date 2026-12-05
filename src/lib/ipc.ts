@@ -994,6 +994,11 @@ export interface UpdateProgress {
   total: number | null;
 }
 
+export const clipboard = {
+  /** Save the clipboard's image as a temporary PNG and return its path, or null. */
+  saveImage: (): Promise<string | null> => call("clipboard_save_image", {}, null),
+};
+
 export const updates = {
   state: (): Promise<UpdateState | null> => call("update_state", {}, null),
   check: (): Promise<UpdateState | null> => call("update_check", {}, null),

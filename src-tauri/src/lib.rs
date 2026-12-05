@@ -2,6 +2,7 @@
 //!
 //! One file per concern:
 //!   - `agent_cli`     — starting the sidebar's agent with jterm's MCP server
+//!   - `clipboard`     — saving clipboard images to temporary PNGs for terminal paste
 //!   - `files`         — reading and saving what editor panes have open
 //!   - `git`           — the sidebar's Git tab
 //!   - `history`       — the JSONL every terminal leaves behind, and export/import
@@ -20,6 +21,7 @@
 
 pub mod agent_cli;
 pub mod agents;
+pub mod clipboard;
 pub mod control;
 pub mod files;
 pub mod git;
@@ -295,6 +297,7 @@ pub fn run() {
             store::restore_read,
             files::file_read_text,
             files::file_write_text,
+            clipboard::clipboard_save_image,
             files::dir_list,
             files::dir_parent,
             files::dir_home,

@@ -2952,6 +2952,7 @@ dependencies = [
  "ironrdp",
  "ironrdp-blocking",
  "parking_lot",
+ "png 0.18.1",
  "portable-pty",
  "rustls",
  "serde",
