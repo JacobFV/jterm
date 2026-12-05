@@ -1084,8 +1084,9 @@ export function TerminalPane({
 
   return (
     // The cards sit beside the terminal's host, not inside it: xterm owns every
-    // child of the element it is opened in.
-    <div className="relative h-full w-full">
+    // child of the element it is opened in. `data-terminal-id` marks this pane
+    // for file drag-and-drop hit testing and clipboard routing.
+    <div className="relative h-full w-full" data-terminal-id={paneId}>
       <div
         className="pane-ground h-full w-full overflow-hidden px-1.5 pt-1"
         onMouseDown={onFocus}

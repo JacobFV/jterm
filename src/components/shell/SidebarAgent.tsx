@@ -40,6 +40,7 @@ import { clipboardWrite } from "@/lib/osc";
 import { programById } from "@/lib/programs";
 import { ready as ptyBusReady, subscribePty } from "@/lib/ptyBus";
 import { isTauri } from "@/lib/tauri";
+import { registerTerminal, tailText } from "@/lib/terminals";
 import { useSettings } from "@/lib/useSettings";
 import { currentWindowLabel } from "@/lib/windows";
 import { pixelGeometry, readTheme } from "@/panes/TerminalPane";
@@ -221,6 +222,18 @@ export function SidebarAgent({
       if (!exitedRef.current) void pty.write(id, data);
     });
 
+    // Reachable from file drag-and-drop and copy/paste shortcuts just like a
+    // workspace terminal pane.
+    const unregister = registerTerminal(id, {
+      getSelection: () => term.getSelection(),
+      paste: (text) => term.paste(text),
+      send: (data) => {
+        if (!exitedRef.current) void pty.write(id, data);
+      },
+      focus: () => term.focus(),
+      readText: (lines) => tailText(term.buffer.active, lines),
+    });
+
     let frame = 0;
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
@@ -255,6 +268,7 @@ export function SidebarAgent({
     void startRef.current(false);
 
     return () => {
+      unregister();
       stopSettings();
       observer.disconnect();
       cancelAnimationFrame(frame);
@@ -314,7 +328,11 @@ export function SidebarAgent({
           <RotateCw className="h-3 w-3" />
         </HeaderButton>
       </SidebarHeader>
-      <div ref={hostRef} className="pane-ground min-h-0 flex-1 overflow-hidden pl-1.5 pt-1" />
+      <div
+        ref={hostRef}
+        data-terminal-id={id}
+        className="pane-ground min-h-0 flex-1 overflow-hidden pl-1.5 pt-1"
+      />
     </div>
   );
 }

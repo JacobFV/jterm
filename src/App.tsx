@@ -65,8 +65,10 @@ import {
   type McpRequest,
 } from "@/lib/ipc";
 import { callTool, handleRequest, type ToolContext } from "@/lib/mcp";
+import { dropClientPosition, formatDroppedPaths } from "@/lib/fileDrop";
 import { kindForPath } from "@/lib/filetypes";
 import { resolve, type ActionId } from "@/lib/keymap";
+import { isWindows } from "@/lib/platform";
 import { resumeLine } from "@/lib/programs";
 import { rememberFile, rememberPane, type Recent } from "@/lib/recents";
 import {
@@ -1474,24 +1476,30 @@ export function App() {
           void openSettingsWindow();
           return;
 
-        case "terminal.eof":
+        case "terminal.eof": {
           // The way back to end-of-file, which splitting on Mod+D took away.
-          if (paneId) terminalHandle(paneId)?.send("\x04");
+          const targetId = focusedTerminalId(current);
+          if (targetId) terminalHandle(targetId)?.send("\x04");
           return;
+        }
 
-        case "edit.copy":
-          if (paneId) {
-            const selection = terminalHandle(paneId)?.getSelection() ?? "";
+        case "edit.copy": {
+          const targetId = focusedTerminalId(current);
+          if (targetId) {
+            const selection = terminalHandle(targetId)?.getSelection() ?? "";
             if (selection) void writeClipboard(selection);
           }
           return;
+        }
 
-        case "edit.paste":
-          if (paneId) {
-            const handle = terminalHandle(paneId);
+        case "edit.paste": {
+          const targetId = focusedTerminalId(current);
+          if (targetId) {
+            const handle = terminalHandle(targetId);
             if (handle) void readClipboard().then((text) => text && handle.paste(text));
           }
           return;
+        }
       }
     },
     [],
@@ -1544,9 +1552,7 @@ export function App() {
       // notepad or an address bar the platform's own handling is correct, and
       // taking it over would break selection-aware paste.
       if (hit.id === "edit.copy" || hit.id === "edit.paste") {
-        const tab = activeTab(workspaceRef.current);
-        const pane = tab ? tab.panes[tab.focusedPaneId] : null;
-        if (pane?.kind !== "terminal") return;
+        if (focusedTerminalId(workspaceRef.current) === null) return;
       }
 
       // Capture phase, so this runs before xterm sees the key and forwards it
@@ -1571,6 +1577,87 @@ export function App() {
     };
     document.addEventListener("contextmenu", onContextMenu);
     return () => document.removeEventListener("contextmenu", onContextMenu);
+  }, []);
+
+  /* ── Native file drag-and-drop into terminals ─────────────────────── */
+
+  // Where a dragged OS file would land, in viewport pixels, so the terminal
+  // underneath can show the same drop highlight panes use when rearranging.
+  const [fileDropRect, setFileDropRect] = useState<DropBox | null>(null);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let unlisten: (() => void) | null = null;
+    let disposed = false;
+    // Remember whether the current native drag actually carries file paths.
+    // Non-file drags (such as selected text) still fire enter/over/leave with
+    // an empty path list and should not flash a drop target on terminals.
+    let hasFiles = false;
+
+    const updateHover = (position: { x: number; y: number }) => {
+      const hit = terminalDropTargetAt(position);
+      const next = hit ? boxOf(hit.element) : null;
+      setFileDropRect((current) => (sameBox(current, next) ? current : next));
+    };
+
+    void (async () => {
+      const [{ getCurrentWebview }, { getCurrentWindow }] = await Promise.all([
+        import("@tauri-apps/api/webview"),
+        import("@tauri-apps/api/window"),
+      ]);
+      const stop = await getCurrentWebview().onDragDropEvent((event) => {
+        const payload = event.payload;
+        if (payload.type === "enter") {
+          hasFiles = payload.paths.length > 0;
+          if (!hasFiles) {
+            setFileDropRect(null);
+            return;
+          }
+          updateHover(payload.position);
+          return;
+        }
+        if (payload.type === "over") {
+          if (hasFiles) updateHover(payload.position);
+          return;
+        }
+        if (payload.type === "leave") {
+          hasFiles = false;
+          setFileDropRect(null);
+          return;
+        }
+        hasFiles = false;
+        setFileDropRect(null);
+        const text = formatDroppedPaths(payload.paths, isWindows());
+        if (!text) return;
+        const hit = terminalDropTargetAt(payload.position);
+        if (hit === null) return;
+        const handle = terminalHandle(hit.id);
+        if (handle === null) return;
+
+        // Move jterm's focus onto the terminal that caught the drop, then bring
+        // the window forward so the user can press Enter or type immediately
+        // after dragging a file in from Finder.
+        const current = workspaceRef.current;
+        if (current.popups.some((popup) => popup.pane.id === hit.id)) {
+          dispatch({ type: "popup/focus", paneId: hit.id });
+        } else {
+          const found = locatePane(current, hit.id);
+          if (found?.tabId) {
+            dispatch({ type: "pane/focus", tabId: found.tabId, paneId: hit.id });
+          }
+        }
+        handle.focus();
+        handle.paste(text);
+        void getCurrentWindow().setFocus();
+      });
+      if (disposed) stop();
+      else unlisten = stop;
+    })();
+
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
   }, []);
 
   /** The same two ways back in as the session picker's, for the titlebar's
@@ -1726,11 +1813,82 @@ export function App() {
           </div>
         </div>
 
+        {fileDropRect ? (
+          <div
+            className="pointer-events-none fixed z-[60] border-2 border-brand bg-brand/10"
+            style={{
+              left: fileDropRect.left,
+              top: fileDropRect.top,
+              width: fileDropRect.width,
+              height: fileDropRect.height,
+            }}
+          />
+        ) : null}
+
         <ResizeHandles />
         <WindowFrame />
       </div>
     </ControlSessionsProvider>
   );
+}
+
+interface DropBox {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+function boxOf(element: HTMLElement): DropBox {
+  const rect = element.getBoundingClientRect();
+  return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+}
+
+function sameBox(a: DropBox | null, b: DropBox | null): boolean {
+  if (a === b) return true;
+  if (a === null || b === null) return false;
+  return a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;
+}
+
+/**
+ * Find the visible terminal container under a Tauri drag-drop coordinate.
+ *
+ * `elementFromPoint` respects z-order, zoom layers, pop-ups, hidden inactive
+ * tabs (`visibility: hidden; pointer-events: none`), and modals automatically —
+ * the same rules a real click would obey.
+ */
+function terminalDropTargetAt(position: {
+  x: number;
+  y: number;
+}): { id: string; element: HTMLElement } | null {
+  const point = dropClientPosition(position, {
+    windows: isWindows(),
+    devicePixelRatio: window.devicePixelRatio || 1,
+  });
+  const hit = document.elementFromPoint(point.x, point.y);
+  const host = hit instanceof Element ? hit.closest<HTMLElement>("[data-terminal-id]") : null;
+  const id = host?.dataset.terminalId;
+  return host && id ? { id, element: host } : null;
+}
+
+/**
+ * Which live terminal currently owns keyboard copy/paste/EOF, or `null` when
+ * focus is in an editor, input field, or non-terminal pane.
+ */
+function focusedTerminalId(workspace: Workspace): string | null {
+  const active = document.activeElement;
+  if (active instanceof HTMLElement) {
+    const host = active.closest<HTMLElement>("[data-terminal-id]");
+    if (host?.dataset.terminalId) return host.dataset.terminalId;
+    if (active.closest("input, textarea, [contenteditable='true'], .cm-editor")) return null;
+  }
+  if (workspace.focusedPopupId !== null) {
+    const popup = workspace.popups.find((entry) => entry.pane.id === workspace.focusedPopupId);
+    return popup?.pane.kind === "terminal" ? popup.pane.id : null;
+  }
+  const tab = activeTab(workspace);
+  const pane = tab ? tab.panes[tab.focusedPaneId] : null;
+  return pane?.kind === "terminal" ? pane.id : null;
 }
 
 async function toggleFullscreen(): Promise<void> {
