@@ -832,10 +832,7 @@ impl Parser {
             client.refresh_windows();
             return true;
         }
-        if line == "%exit" || line.starts_with("%exit ") {
-            return false;
-        }
-        true
+        line != "%exit" && !line.starts_with("%exit ")
     }
 
     /// `%output %3 <escaped bytes>`
